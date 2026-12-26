@@ -11,9 +11,6 @@ on:
         description: "Force publish as prerelease"
         type: boolean
         default: false
-  push:
-    tags:
-      - "desktop-v*"
 
 permissions:
   contents: write
@@ -29,49 +26,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # macOS Targets
-          - artifact: whitedns-desktop-macos-amd64
-            os: macos-latest
-            kind: macos
-            platform: darwin/amd64
-            arch: amd64
-          - artifact: whitedns-desktop-macos-arm64
-            os: macos-latest
-            kind: macos
-            platform: darwin/arm64
-            arch: arm64
           # Windows Targets
           - artifact: whitedns-desktop-windows-x64
             os: macos-latest
             kind: windows
             platform: windows/amd64
             arch: amd64
-          - artifact: whitedns-desktop-windows-arm64-windows-on-arm
-            os: macos-latest
-            kind: windows
-            platform: windows/arm64
-            arch: arm64
-          # Linux Targets
-          - artifact: whitedns-desktop-linux-amd64
-            os: ubuntu-24.04
-            kind: linux
-            platform: linux/amd64
-            arch: amd64
-            webkit: "4.1"
-            linux_tags: webkit2_41
-            package_formats: deb,rpm,arch,appimage
-          - artifact: whitedns-desktop-linux-arm64
-            os: ubuntu-24.04-arm
-            kind: linux
-            platform: linux/arm64
-            arch: arm64
-            webkit: "4.1"
-            linux_tags: webkit2_41
-            package_formats: deb,rpm
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           repository: WhiteDNS/WhiteDNS-Desktop
           submodules: recursive
@@ -90,7 +54,7 @@ jobs:
           echo "VITE_APP_VERSION=$version" >> "$GITHUB_ENV"
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v6
         with:
           go-version: "1.26.9"
           cache: true
@@ -101,7 +65,7 @@ jobs:
             Soar/go.sum
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: "24"
           cache: npm
@@ -240,14 +204,14 @@ jobs:
 
       - name: Upload Arch Linux package
         if: matrix.kind == 'linux' && matrix.arch == 'amd64'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: whitedns-desktop-archlinux-x64
           path: desktop/build/releases/whitedns-desktop-*.pkg.tar.zst
           if-no-files-found: error
 
       - name: Upload package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: ${{ matrix.artifact }}
           path: ${{ steps.archive.outputs.paths }}
@@ -255,14 +219,14 @@ jobs:
 
       - name: Upload Linux installers
         if: matrix.kind == 'linux'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: ${{ matrix.artifact }}-installers
           path: ${{ steps.archive.outputs.release_paths }}
           if-no-files-found: error
 
       - name: Upload GitHub Release assets
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: release-${{ matrix.artifact }}
           path: ${{ steps.archive.outputs.release_paths }}
@@ -271,20 +235,16 @@ jobs:
   publish:
     name: Publish release assets
     needs: build
+    # Matches the Linux build jobs. ubuntu-22.04 stopped being allocatable and
+    # the job failed in seconds without ever picking up a runner.
     runs-on: ubuntu-24.04
     steps:
       - name: Download packages
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v6
         with:
           pattern: release-*
           path: release-assets
           merge-multiple: true
-
-      - name: Download Arch Linux package
-        uses: actions/download-artifact@v4
-        with:
-          name: whitedns-desktop-archlinux-x64
-          path: release-assets
 
       - name: List release assets
         run: find release-assets -maxdepth 1 -type f -print | sort
@@ -344,7 +304,7 @@ jobs:
             is_prerelease="true"
           fi
 
-          # دریافت متن کامل Changelog رسمی از مخزن اصلی
+          # Fetch full official changelog from the upstream repository
           gh release view "$tag" -R WhiteDNS/WhiteDNS-Desktop --json body -q .body > release_body.md 2>/dev/null || true
           if [ ! -s release_body.md ]; then
             echo "Release ${tag}" > release_body.md
